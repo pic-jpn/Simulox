@@ -14,8 +14,8 @@ third_party/webrtc-aec3-shim/build/
 third_party/llama-bin/
 
 # Models & runtime data
-models/
-voices/
+/models/
+/voices/
 *.gguf
 *.onnx
 *.bin
