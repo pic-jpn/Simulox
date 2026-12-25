@@ -1,0 +1,28 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+
+# CMake / C++ build
+build/
+out/
+third_party/duplex.cpp/build/
+third_party/webrtc-aec3-shim/build/
+third_party/llama-bin/
+
+# Models & runtime data
+models/
+voices/
+*.gguf
+*.onnx
+*.bin
+*.wav
+!tests/**/*.wav
+
+# Logs & temp
+*.log
+.DS_Store
+Thumbs.db

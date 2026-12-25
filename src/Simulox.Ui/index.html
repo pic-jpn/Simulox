@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simulox — Local Simultaneous Interpreter</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Bar (matches DuplexKit layout & palette) -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2v20M6 7v10M18 7v10M2 11v2M22 11v2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-title-row">
+          <h1>Simulox</h1>
+          <span class="brand-tag">TextKV</span>
+        </div>
+      </div>
+
+      <nav class="step-indicator" id="routingToggle" aria-label="Routing Mode">
+        <button type="button" class="step-chip active" data-val="onlineMeeting2Ch">オンライン会議 (2ch)</button>
+        <button type="button" class="step-chip" data-val="faceToFace1Ch">対面会話 (1ch・AEC3)</button>
+      </nav>
+
+      <div class="header-badges">
+        <span class="badge mono" id="hwSummary">CPU / Vulkan</span>
+        <span class="badge badge-status" id="statusWrap">
+          <span class="brand-dot" id="statusDot"></span>
+          <span id="statusLabel">Ready</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Studio Body -->
+    <main class="studio-body">
+      <!-- Action Toolbar Card -->
+      <section class="card demo-toolbar">
+        <div class="toolbar-left">
+          <span class="badge">文節リアルタイム翻訳</span>
+          <div class="lang-pair">
+            <select id="myLang"></select>
+            <span class="muted">⇄</span>
+            <select id="partnerLang"></select>
+          </div>
+        </div>
+
+        <div class="toolbar-controls">
+          <button class="btn btn-outline btn-small" id="demoBtn" type="button">デモ再生</button>
+          <button class="btn btn-primary" id="startBtn" type="button">通訳開始</button>
+          <button class="btn btn-secondary btn-small" id="settingsBtn" type="button">設定</button>
+        </div>
+      </section>
+
+      <!-- Inline Error Notification Banner -->
+      <div class="error-banner hidden" id="errorBanner" role="alert">
+        <div class="error-banner-body">
+          <strong id="errorBannerTitle">エラー</strong>
+          <span id="errorBannerMsg"></span>
+        </div>
+        <button class="btn btn-secondary btn-small" id="dismissErrorBtn" type="button">閉じる</button>
+      </div>
+
+      <!-- 2ch Meeting Layout: Left Waveforms (Top=Partner, Bottom=Self) / Right LINE-style Chat -->
+      <section class="workspace-2ch" id="workspace2ch">
+        <div class="wave-column">
+          <!-- TOP: PARTNER VOICE (Ch1) -->
+          <section class="card track-card">
+            <div class="track-header">
+              <div class="track-title">
+                <span class="track-dot track-dot-partner" id="partnerActiveDot"></span>
+                <span class="track-label">相手の発音 · CH1 (LOOPBACK)</span>
+                <span class="track-state-tag" id="partnerStateTag">Idle</span>
+              </div>
+              <div class="track-metrics mono">
+                <span>RMS <strong id="partnerRmsText">0.000</strong></span>
+              </div>
+            </div>
+            <div class="wave-wrap">
+              <canvas id="partnerWaveCanvas" class="wave-canvas"></canvas>
+              <span class="wave-legend mono">PARTNER · WASAPI LOOPBACK 16kHz</span>
+            </div>
+            <div class="track-live-caption" id="partnerLiveCaption">
+              <span class="pending">相手の音声待機中...</span>
+            </div>
+          </section>
+
+          <!-- CENTER SYNC & PROBE BAR -->
+          <div class="card duplex-sync-bar">
+            <div class="indicators-row">
+              <span class="pill" id="pillWait">[W] Wait</span>
+              <span class="pill" id="pillCommit">[C] Commit</span>
+              <span class="pill" id="pillFinal">[F] Final</span>
+            </div>
+            <div class="telemetry-strip mono">
+              <span>Probe <strong id="statProbeMs">-</strong>ms</span>
+              <span>Gen <strong id="statGenMs">-</strong>ms</span>
+            </div>
+          </div>
+
+          <!-- BOTTOM: SELF VOICE (Ch0) -->
+          <section class="card track-card">
+            <div class="track-header">
+              <div class="track-title">
+                <span class="track-dot track-dot-self" id="selfActiveDot"></span>
+                <span class="track-label">自分の発音 · CH0 (MIC)</span>
+                <span class="track-state-tag" id="selfStateTag">Idle</span>
+              </div>
+              <div class="track-metrics mono">
+                <span>RMS <strong id="selfRmsText">0.000</strong></span>
+              </div>
+            </div>
+            <div class="wave-wrap">
+              <canvas id="selfWaveCanvas" class="wave-canvas"></canvas>
+              <span class="wave-legend mono">YOU · MIC → VB-CABLE 16kHz</span>
+            </div>
+            <div class="track-live-caption" id="selfLiveCaption">
+              <span class="pending">マイク入力待機中...</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT PANE: WHITEBOARD + LINE / CHAT-STYLE TRANSLATION FEED -->
+        <section class="card chat-pane">
+          <div class="chat-header">
+            <div>
+              <div class="chat-title">リアルタイム翻訳チャット</div>
+              <div class="muted">左: 相手 (Ch1) ／ 右: 自分 (Ch0) · Word Timings 同期ハイライト</div>
+            </div>
+            <button class="btn btn-secondary btn-small" id="clearChatBtn" type="button">クリア</button>
+          </div>
+
+          <!-- Translation Whiteboard Strip (DuplexKit Thought Board style) -->
+          <div class="wb-strip" id="wbStrip">
+            <div class="wb-head">
+              <span class="wb-badge">TRANSLATION WHITEBOARD</span>
+              <span class="mono muted" id="wbRev">rev 0</span>
+            </div>
+            <div class="wb-row"><span class="wb-key mono">[既訳]</span><span class="wb-val" id="wbAlready">-</span></div>
+            <div class="wb-row"><span class="wb-key mono">[未訳]</span><span class="wb-val wb-pending" id="wbPending">-</span></div>
+          </div>
+
+          <div class="chat-feed" id="chatFeed2ch">
+            <div class="chat-empty" id="chatEmpty2ch">
+              「デモ再生」または「通訳開始」を押すと、原文とリアルタイム順送り訳がチャット形式で表示されます。
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 1ch Face-to-Face Layout (Single Pane) -->
+      <section class="workspace-1ch hidden" id="workspace1ch">
+        <section class="card chat-pane" style="flex:1;">
+          <div class="chat-header">
+            <div>
+              <div class="chat-title">対面会話モード (1ch マイク ＋ WebRTC AEC3)</div>
+              <div class="muted">自動言語判定で双方向翻訳し、スピーカーへ出力します</div>
+            </div>
+            <button class="btn btn-secondary btn-small" id="clearChat1chBtn" type="button">クリア</button>
+          </div>
+          <div class="chat-feed" id="chatFeed1ch">
+            <div class="chat-empty" id="chatEmpty1ch">
+              1本のマイクから両言語を自動判定して翻訳します。
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Bottom Control Dock -->
+    <footer class="dock">
+      <div class="dock-group">
+        <div class="slider-wrap">
+          <span>原音ダッキング:</span>
+          <input type="range" id="duckingSlider" min="0" max="50" value="15" />
+          <span class="mono" id="duckingVal">15%</span>
+        </div>
+        <label class="slider-wrap">
+          <input type="checkbox" id="voiceCloneToggle" />
+          <span>クローン声を使用（OFF＝内蔵プリセット）</span>
+        </label>
+      </div>
+      <div class="dock-group mono muted">
+        <span id="threadSummary">Threads: LLM 4 / ASR 2 / TTS 2</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Settings Drawer -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop">
+    <div class="drawer">
+      <div class="drawer-header">
+        <strong>Simulox 設定</strong>
+        <button class="btn btn-secondary btn-small" id="closeDrawerBtn" type="button">閉じる</button>
+      </div>
+      <div class="drawer-tabs" id="drawerTabs">
+        <button data-tab="audio" class="active">オーディオ</button>
+        <button data-tab="models">モデル管理</button>
+        <button data-tab="voices">ボイス</button>
+        <button data-tab="glossary">専門用語集</button>
+        <button data-tab="perf">スレッド・KV</button>
+      </div>
+      <div class="drawer-body">
+        <div id="tab-audio" class="tab-panel">
+          <div class="field"><label>マイク (Ch0 入力)</label><select id="micSelect"></select></div>
+          <div class="field"><label>PC 音声ループバック (Ch1 入力)</label><select id="loopbackSelect"></select></div>
+          <div class="field"><label>仮想マイク出力 (Ch0 翻訳先 / VB-Cable)</label><select id="vmicSelect"></select></div>
+          <div class="field"><label>ヘッドホン / スピーカー出力 (Ch1 翻訳先)</label><select id="headphoneSelect"></select></div>
+          <label class="slider-wrap" style="margin-top:6px;"><input type="checkbox" id="noiseGateToggle" checked /><span>適応型ノイズゲート（BGM・周囲雑音を抑制して音声帯域を抽出）</span></label>
+          <label class="slider-wrap"><input type="checkbox" id="aecToggle" checked /><span>対面モードで WebRTC AEC3 エコー消去を有効化</span></label>
+          <label class="slider-wrap"><input type="checkbox" id="muteFallbackToggle" /><span>TTS 再生中のマイク自動ミュート（強い回り込み時の予備）</span></label>
+        </div>
+
+        <div id="tab-models" class="tab-panel hidden">
+          <div class="hw-banner" id="hwBanner">固定構成: Nemotron 3.5 ASR 0.6B / Gemma 4 E4B / Qwen3-TTS 0.6B (日・英・中・韓 4言語双方向)</div>
+          <div class="field">
+            <label>ASR エンジン（固定）</label>
+            <input type="text" value="Nemotron 3.5 ASR Streaming 0.6B (speech.cpp)" readonly />
+          </div>
+          <div class="field">
+            <label>LLM エンジン（固定）</label>
+            <input type="text" value="Gemma 4 E4B IT (duplex.cpp Text KV / 日・英・中・韓 4言語双方向)" readonly />
+          </div>
+          <div class="field">
+            <label>TTS エンジン（固定）</label>
+            <input type="text" value="Qwen3-TTS 0.6B (Q4_K / speech.cpp 内蔵)" readonly />
+          </div>
+          <div class="field">
+            <label>Gemma 4 E4B GGUF パス (必須)</label>
+            <div style="display:flex;gap:6px;"><input type="text" id="llmPath" style="flex:1" placeholder="C:\models\gemma-4-E4B-it-Q4_K_M.gguf" /><button class="btn btn-secondary btn-small" data-browse="llmPath" type="button">参照</button></div>
+          </div>
+          <div class="field">
+            <label>Nemotron 3.5 ASR モデルフォルダ (任意・未指定時は speech.exe 自動取得)</label>
+            <div style="display:flex;gap:6px;"><input type="text" id="asrPath" style="flex:1" placeholder="C:\models\nemotron-3.5-asr-0.6b" /><button class="btn btn-secondary btn-small" data-browse="asrPath" type="button">参照</button></div>
+          </div>
+
+          <div id="catalogList" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
+        </div>
+
+        <div id="tab-voices" class="tab-panel hidden">
+          <div class="muted">事前登録方式：5〜8秒の参照 WAV から話者プロファイルを登録し、通話中はワンクリックでプリセット声と切り替えられます。</div>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="voiceNameInput" placeholder="プロファイル名 (例: 自分の声)" style="flex:1" />
+            <button class="btn btn-primary btn-small" id="registerVoiceWavBtn" type="button">WAV から登録</button>
+          </div>
+          <div id="voiceProfileList" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
+        </div>
+
+        <div id="tab-glossary" class="tab-panel hidden">
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="glossSrc" placeholder="原語 (例: Simulox)" style="flex:1" />
+            <input type="text" id="glossTgt" placeholder="訳語 (例: Simulox)" style="flex:1" />
+            <button class="btn btn-primary btn-small" id="addGlossBtn" type="button">追加</button>
+          </div>
+          <div id="glossaryList" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
+        </div>
+
+        <div id="tab-perf" class="tab-panel hidden">
+          <div class="field"><label>LLM スレッド上限</label><input type="number" id="llmThreads" min="1" max="32" value="4" /></div>
+          <div class="field"><label>ASR スレッド上限 (CPU固定)</label><input type="number" id="asrThreads" min="1" max="16" value="2" /></div>
+          <div class="field"><label>TTS スレッド上限 (CPU固定)</label><input type="number" id="ttsThreads" min="1" max="16" value="2" /></div>
+          <div class="field"><label>n_ctx (2048〜4096 推奨)</label><input type="number" id="nCtx" min="1024" max="16384" step="512" value="4096" /></div>
+        </div>
+
+        <button class="btn btn-primary" id="saveSettingsBtn" type="button" style="margin-top:auto;">設定を保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

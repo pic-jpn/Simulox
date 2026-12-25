@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Simulox.App/Simulox.App.csproj" />
+    <Project Path="src/Simulox.Core/Simulox.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Simulox.Core.Tests/Simulox.Core.Tests.csproj" />
+  </Folder>
+</Solution>
