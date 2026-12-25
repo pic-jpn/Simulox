@@ -28,11 +28,22 @@
 
 - **OS**: Windows 10 (2004 以降) / Windows 11 (x64)
 - **ランタイム / SDK**: .NET 11 SDK（ビルド時）、Microsoft Edge WebView2 Runtime
-- **GPU（推奨）**: Vulkan 対応 GPU（VRAM 6〜8GB 以上で Gemma 4 E4B + ASR + TTS を高速実行。CPU のみでも動作可能）
+- **GPU（リアルタイム同時通訳には事実上必須）**: **Vulkan 対応 GPU（VRAM 8GB 以上推奨・最低 6GB）**
+  - Gemma 4 E4B (Q4_K_M: ~5.0GB) + Nemotron 3.5 ASR (~0.7GB) + Qwen3-TTS (~0.8GB) を GPU オフロードして高速実行します。
+  - ※ CPU のみ（`GpuLayers = 0`）でも起動・動作検証自体は可能ですが、8コア CPU（Ryzen 7 5700X）実測でも LLM 0.6〜1.7秒/文節・TTS RTF 0.90〜1.46x・ASR 6秒窓 554ms となり、リアルタイム同時通訳（音声読み上げ・連続発話）には性能が不足するため **非推奨** です。
 - **外部ネイティブバイナリ（別途配置）**:
-  - `llama.cpp` Windows バイナリ（`llama.dll`, `ggml*.dll`）: `%LOCALAPPDATA%\Simulox\llama-vulkan\`（または `llama-cpu\`）
+  - `llama.cpp` Windows バイナリ（`llama.dll`, `ggml*.dll`）: `%LOCALAPPDATA%\Simulox\llama-vulkan\`
   - `speech.cpp`（`speech.exe`）: `%LOCALAPPDATA%\Simulox\speech-cpp\`
   - `duplex.dll`: `third_party/duplex.cpp` から CMake でビルド
+
+### 実測パフォーマンス目安（RX 9060 XT Vulkan vs Ryzen 7 5700X CPU のみ）
+
+| コンポーネント | Vulkan GPU (RX 9060 XT) | CPU のみ (Ryzen 7 5700X 8コア) |
+| --- | --- | --- |
+| **ASR** (`Nemotron 3.5 0.6B`) | 42–142ms / チャンク (RTF ~0.20x) | 98–554ms / チャンク（連続発話で遅延蓄積） |
+| **LLM** (`Gemma 4 E4B Q4_K_M`) | 90–200ms / 文節 | 550–1,750ms / 文節 |
+| **TTS** (`Qwen3-TTS 0.6B Q4_K`) | TTFA 21–43ms / RTF ~0.12x | TTFA 189–356ms / RTF 0.90–1.46x（音切れ発生） |
+| **翻訳確定後 TTFA (LLM + TTS初音)** | **平均 ~255ms / 最大 ~375ms** | 2〜4秒以上（非推奨） |
 
 ---
 

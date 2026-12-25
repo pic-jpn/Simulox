@@ -50,13 +50,15 @@ public class LiveTranslationQualityTests(ITestOutputHelper output)
             return;
         }
 
+        int gpuLayers = int.TryParse(Environment.GetEnvironmentVariable("SIMULOX_TEST_GPU_LAYERS"), out int gl) ? gl : 99;
+        int llmThreads = int.TryParse(Environment.GetEnvironmentVariable("SIMULOX_TEST_LLM_THREADS"), out int lt) ? lt : 4;
         var cfg = new SimuloxConfig
         {
             TranslationMode = TranslationMode.Simultaneous,
             ContextSize = 4096,
-            GpuLayers = 99,
+            GpuLayers = gpuLayers,
             KvCacheType = KvCacheQuantType.Q8_0,
-            Threads = new ThreadBudgetConfig { LlmThreads = 4, LlmBatchThreads = 4 }
+            Threads = new ThreadBudgetConfig { LlmThreads = llmThreads, LlmBatchThreads = llmThreads }
         };
         cfg.Models.LlmModelPath = modelPath;
         cfg.Models.DuplexDllPath = duplexDll;
@@ -218,13 +220,15 @@ public class LiveTranslationQualityTests(ITestOutputHelper output)
             return;
         }
 
+        int gpuLayers = int.TryParse(Environment.GetEnvironmentVariable("SIMULOX_TEST_GPU_LAYERS"), out int gl) ? gl : 99;
+        int llmThreads = int.TryParse(Environment.GetEnvironmentVariable("SIMULOX_TEST_LLM_THREADS"), out int lt) ? lt : 4;
         var cfg = new SimuloxConfig
         {
             TranslationMode = TranslationMode.Simultaneous,
             ContextSize = 4096,
-            GpuLayers = 99,
+            GpuLayers = gpuLayers,
             KvCacheType = KvCacheQuantType.Q8_0,
-            Threads = new ThreadBudgetConfig { LlmThreads = 4, LlmBatchThreads = 4 }
+            Threads = new ThreadBudgetConfig { LlmThreads = llmThreads, LlmBatchThreads = llmThreads }
         };
         cfg.Models.LlmModelPath = modelPath;
         cfg.Models.DuplexDllPath = duplexDll;
