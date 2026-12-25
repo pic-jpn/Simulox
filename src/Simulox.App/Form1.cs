@@ -57,10 +57,10 @@ public partial class Form1 : Form
         _orchestrator = new SimuloxSessionOrchestrator(_config, _voiceStore);
         WireOrchestratorEvents();
 
-        Application.ThreadException += (_, exArgs) => ReportError("UIスレッドエラー", exArgs.Exception);
+        Application.ThreadException += (_, exArgs) => ReportError("UI Thread Error", exArgs.Exception);
         TaskScheduler.UnobservedTaskException += (_, exArgs) =>
         {
-            ReportError("バックグラウンド処理エラー", exArgs.Exception);
+            ReportError("Background Task Error", exArgs.Exception);
             exArgs.SetObserved();
         };
 
@@ -114,7 +114,7 @@ public partial class Form1 : Form
             PostEvent("whiteboard", wb);
 
         _orchestrator.OnError += msg =>
-            ReportError("セッションエラー", msg);
+            ReportError("Session Error", msg);
     }
 
     private void ReportError(string title, Exception ex) =>
@@ -161,7 +161,7 @@ public partial class Form1 : Form
                     break;
 
                 case "start_session":
-                    PostEvent("session_status", new { isRunning = false, message = "モデル読込中..." });
+                    PostEvent("session_status", new { isRunning = false, message = "Loading models..." });
                     _ = Task.Run(() => _orchestrator.Start());
                     break;
 
@@ -229,7 +229,7 @@ public partial class Form1 : Form
         }
         catch (Exception ex)
         {
-            ReportError("操作エラー", ex);
+            ReportError("Action Error", ex);
         }
     }
 
@@ -237,7 +237,7 @@ public partial class Form1 : Form
     {
         if (target is "asrPath" or "customModelPathFolder")
         {
-            using var dlg = new FolderBrowserDialog { Description = "モデルフォルダを選択" };
+            using var dlg = new FolderBrowserDialog { Description = "Select model folder" };
             if (dlg.ShowDialog(this) == DialogResult.OK)
                 PostEvent("path_selected", new { target = target == "customModelPathFolder" ? "customModelPath" : target, path = dlg.SelectedPath });
             return;
@@ -325,7 +325,7 @@ public partial class Form1 : Form
             }
             catch (Exception ex)
             {
-                ReportError("モデルダウンロードエラー", ex);
+                ReportError("Model Download Error", ex);
                 PostEvent("download_progress", new DownloadProgress(modelId, 0, null, 0, "error", Error: ex.Message));
             }
             finally

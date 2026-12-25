@@ -115,7 +115,7 @@ public sealed class SimuloxSessionOrchestrator : IDisposable
             // 1. Initialize LLM (Gemma 4 E4B via duplex.cpp Text KV)
             if (string.IsNullOrWhiteSpace(_config.Models.LlmModelPath) || !File.Exists(_config.Models.LlmModelPath))
             {
-                OnError?.Invoke("Gemma 4 E4B の GGUF モデルが未設定または見つかりません。「設定」→「モデル管理」で Gemma 4 E4B を取得・指定してください（音声波形モニターのみ動作します）。");
+                OnError?.Invoke("Gemma 4 E4B GGUF model is not configured or not found. Open Settings -> Models to download or select it (audio waveform monitor only).");
             }
             else
             {
@@ -199,14 +199,14 @@ public sealed class SimuloxSessionOrchestrator : IDisposable
             _highlightWorker1 = Task.Run(() => HighlightLoopAsync(1, _cts.Token));
 
             string modeLabel = _translator is null
-                ? "音声モニター中（LLM/ASRモデル未設定）"
-                : (_config.RoutingMode == RoutingMode.OnlineMeeting2Ch ? "オンライン会議 (2ch) 稼働中" : "対面会話 (1ch・AEC3) 稼働中");
+                ? "Audio Monitor (Models not configured)"
+                : (_config.RoutingMode == RoutingMode.OnlineMeeting2Ch ? "Online Meeting (2ch) Live" : "Face-to-Face (1ch · AEC3) Live");
             OnStatusChanged?.Invoke(new SessionStatusEvent(true, modeLabel, _aec?.IsNativeActive ?? false, _tts.IsNativeLoaded));
         }
         catch (Exception ex)
         {
             Stop();
-            OnError?.Invoke($"セッション開始エラー: {ex.Message}");
+            OnError?.Invoke($"Session start error: {ex.Message}");
         }
     }
 
@@ -235,7 +235,7 @@ public sealed class SimuloxSessionOrchestrator : IDisposable
         _translator = null;
         _cts?.Dispose(); _cts = null;
 
-        OnStatusChanged?.Invoke(new SessionStatusEvent(false, "停止中", false, false));
+        OnStatusChanged?.Invoke(new SessionStatusEvent(false, "Stopped", false, false));
     }
 
     public void SetDuckingPercent(int percent) =>
@@ -253,13 +253,13 @@ public sealed class SimuloxSessionOrchestrator : IDisposable
         var micDev = FindDevice(enumerator, DataFlow.Capture, _config.Audio.MicDeviceId);
         if (micDev is null)
         {
-            OnError?.Invoke("マイクデバイスが見つかりませんでした。「設定」→「オーディオ」でマイクを選択してください。");
+            OnError?.Invoke("No microphone device found. Select a microphone in Settings -> Audio.");
         }
         else
         {
             _micCapture = new WasapiCapture(micDev);
             _micCapture.DataAvailable += (_, e) => OnCaptureBytes(0, e.Buffer, e.BytesRecorded, _micCapture.WaveFormat);
-            _micCapture.RecordingStopped += (_, e) => { if (e.Exception is not null) OnError?.Invoke($"マイク録音エラー: {e.Exception.Message}"); };
+            _micCapture.RecordingStopped += (_, e) => { if (e.Exception is not null) OnError?.Invoke($"Microphone capture error: {e.Exception.Message}"); };
             _micCapture.StartRecording();
         }
 
@@ -483,7 +483,7 @@ public sealed class SimuloxSessionOrchestrator : IDisposable
             catch (Exception ex)
             {
                 if (IsRunning && !ct.IsCancellationRequested)
-                    OnError?.Invoke($"ASR パイプラインエラー (Ch{channelId}): {ex.Message}");
+                    OnError?.Invoke($"ASR pipeline error (Ch{channelId}): {ex.Message}");
             }
         }
     }
@@ -599,7 +599,7 @@ public sealed class SimuloxSessionOrchestrator : IDisposable
             catch (Exception ex)
             {
                 if (IsRunning && !ct.IsCancellationRequested)
-                    OnError?.Invoke($"LLM 翻訳エラー (Ch{item.SeqId}): {ex.Message}");
+                    OnError?.Invoke($"LLM translation error (Ch{item.SeqId}): {ex.Message}");
             }
         }
     }
@@ -647,7 +647,7 @@ public sealed class SimuloxSessionOrchestrator : IDisposable
             catch (Exception ex)
             {
                 if (IsRunning && !ct.IsCancellationRequested)
-                    OnError?.Invoke($"TTS 再生エラー (Ch{seqId}): {ex.Message}");
+                    OnError?.Invoke($"TTS playback error (Ch{seqId}): {ex.Message}");
             }
         }
     }

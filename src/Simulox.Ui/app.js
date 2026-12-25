@@ -77,7 +77,7 @@ function handleHostMessage(type, payload) {
       renderCatalog(state.catalog, state.installedModels, state.modelsRoot);
       break;
     case "error":
-      showErrorBanner(payload.title || "エラー", payload.message || "不明なエラーが発生しました");
+      showErrorBanner(payload.title || "Error", payload.message || "An unknown error occurred.");
       break;
   }
 }
@@ -105,7 +105,7 @@ function renderWhiteboard(wb) {
 function updateSessionStatus({ isRunning, message }) {
   state.running = isRunning;
   const btn = document.getElementById("startBtn");
-  btn.textContent = isRunning ? "通訳停止" : "通訳開始";
+  btn.textContent = isRunning ? "Stop" : "Start";
   btn.className = isRunning ? "btn btn-danger" : "btn btn-primary";
   document.getElementById("statusDot").classList.toggle("live", isRunning);
   document.getElementById("statusWrap").classList.toggle("connected", isRunning);
@@ -117,7 +117,7 @@ function renderVoiceProfiles(profiles) {
   if (!box) return;
   box.innerHTML = "";
   if (!profiles || profiles.length === 0) {
-    box.innerHTML = `<div class="muted">登録済みのボイスプロファイルはありません（内蔵プリセット声を使用中）。</div>`;
+    box.innerHTML = `<div class="muted">No voice profiles registered yet (using built-in preset voice).</div>`;
     return;
   }
   for (const p of profiles) {
@@ -126,7 +126,7 @@ function renderVoiceProfiles(profiles) {
     row.innerHTML = `<span><strong>${p.name}</strong> <span class="muted">(${p.language})</span></span>`;
     const del = document.createElement("button");
     del.className = "btn btn-secondary btn-small";
-    del.textContent = "削除";
+    del.textContent = "Delete";
     del.onclick = () => post("delete_voice_profile", { id: p.id });
     row.appendChild(del);
     box.appendChild(row);
@@ -232,7 +232,7 @@ function renderBootstrap({ config, hardware, languages, devices, catalog }) {
   document.getElementById("hwSummary").textContent =
     `${hardware.logicalCores}C · ${hardware.totalRamGb}GB · ${hardware.hasVulkanRuntime ? "Vulkan" : "CPU"}`;
   document.getElementById("hwBanner").textContent =
-    `固定構成: Nemotron 3.5 ASR 0.6B / Gemma 4 E4B / Qwen3-TTS 0.6B（日・英・中・韓 4言語双方向） · ${hardware.logicalCores}コア / RAM ${hardware.totalRamGb}GB / ${hardware.hasVulkanRuntime ? "Vulkan" : "CPU"}`;
+    `Fixed Stack: Nemotron 3.5 ASR 0.6B / Gemma 4 E4B / Qwen3-TTS 0.6B (JA / EN / ZH / KO) · ${hardware.logicalCores} Cores / ${hardware.totalRamGb}GB RAM / ${hardware.hasVulkanRuntime ? "Vulkan" : "CPU"}`;
 
   populateSelect("myLang", languages.map(l => ({ id: l.code, name: `${l.nativeName} (${l.code})` })), config.myLanguage);
   populateSelect("partnerLang", languages.map(l => ({ id: l.code, name: `${l.nativeName} (${l.code})` })), config.partnerLanguage);
@@ -294,14 +294,14 @@ function renderCatalog(catalog, installedModels = {}, modelsRoot = "") {
     const dirNote = document.createElement("div");
     dirNote.className = "muted mono";
     dirNote.style.fontSize = "11px";
-    dirNote.textContent = `保存先: ${modelsRoot}`;
+    dirNote.textContent = `Models folder: ${modelsRoot}`;
     box.appendChild(dirNote);
   }
 
   const sections = [
-    { kind: "asr", title: "ASR · 音声認識（CPU 固定）", badge: "ASR", badgeCls: "role-asr" },
-    { kind: "llm", title: "LLM · 同時通訳エンジン（Text KV）", badge: "LLM", badgeCls: "role-llm" },
-    { kind: "tts", title: "TTS · 音声合成（CPU 固定）", badge: "TTS", badgeCls: "role-tts" }
+    { kind: "asr", title: "ASR · Speech Recognition", badge: "ASR", badgeCls: "role-asr" },
+    { kind: "llm", title: "LLM · Simultaneous Translator (Text KV)", badge: "LLM", badgeCls: "role-llm" },
+    { kind: "tts", title: "TTS · Streaming Speech Synthesis", badge: "TTS", badgeCls: "role-tts" }
   ];
 
   for (const sec of sections) {
@@ -326,18 +326,18 @@ function renderCatalog(catalog, installedModels = {}, modelsRoot = "") {
       let actionHtml;
       if (m.externalPageOnly) {
         actionHtml =
-          `<a class="btn btn-secondary btn-small" href="${m.repoUrl}" target="_blank" style="text-decoration:none;">HFページ</a>` +
+          `<a class="btn btn-secondary btn-small" href="${m.repoUrl}" target="_blank" style="text-decoration:none;">HF Page</a>` +
           (isActive
-            ? `<button class="btn btn-selected btn-small" type="button" disabled>選択中</button>`
-            : `<button class="btn btn-outline btn-small builtin-btn" data-backend="neuTtsMini" type="button">これを使う</button>`);
+            ? `<button class="btn btn-selected btn-small" type="button" disabled>Active</button>`
+            : `<button class="btn btn-outline btn-small builtin-btn" data-backend="neuTtsMini" type="button">Use</button>`);
       } else if (isActive) {
-        actionHtml = `<button class="btn btn-selected btn-small" type="button" disabled>選択中</button>`;
+        actionHtml = `<button class="btn btn-selected btn-small" type="button" disabled>Active</button>`;
       } else if (isBuiltIn) {
-        actionHtml = `<button class="btn btn-outline btn-small builtin-btn" data-backend="${m.id === "qwen3-tts-0.6b" ? "qwen3Tts" : "windowsBuiltIn"}" type="button">これを使う</button>`;
+        actionHtml = `<button class="btn btn-outline btn-small builtin-btn" data-backend="${m.id === "qwen3-tts-0.6b" ? "qwen3Tts" : "windowsBuiltIn"}" type="button">Use</button>`;
       } else if (installedPath) {
-        actionHtml = `<button class="btn btn-outline btn-small dl-btn" type="button">これを使う</button>`;
+        actionHtml = `<button class="btn btn-outline btn-small dl-btn" type="button">Use</button>`;
       } else {
-        actionHtml = `<button class="btn btn-primary btn-small dl-btn" type="button">取得</button>`;
+        actionHtml = `<button class="btn btn-primary btn-small dl-btn" type="button">Download</button>`;
       }
 
       row.innerHTML = `
@@ -354,7 +354,7 @@ function renderCatalog(catalog, installedModels = {}, modelsRoot = "") {
         </div>
         <div class="dl-progress-wrap hidden">
           <div class="dl-bar-bg"><div class="dl-bar-fill"></div></div>
-          <div class="dl-status-row mono"><span class="dl-status-text">0%</span><button class="btn btn-secondary btn-small dl-cancel-btn" type="button" style="padding:2px 8px;font-size:11px;">中止</button></div>
+          <div class="dl-status-row mono"><span class="dl-status-text">0%</span><button class="btn btn-secondary btn-small dl-cancel-btn" type="button" style="padding:2px 8px;font-size:11px;">Cancel</button></div>
         </div>`;
 
       const builtInBtn = row.querySelector(".builtin-btn");
@@ -374,7 +374,7 @@ function renderCatalog(catalog, installedModels = {}, modelsRoot = "") {
             return;
           }
           dlBtn.disabled = true;
-          dlBtn.textContent = "取得中...";
+          dlBtn.textContent = "Downloading...";
           row.querySelector(".dl-progress-wrap").classList.remove("hidden");
           post("download_model", { modelId: m.id });
         };
@@ -397,15 +397,15 @@ function renderCatalog(catalog, installedModels = {}, modelsRoot = "") {
           <div style="font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="role-badge ${sec.badgeCls}">${sec.badge}</span>
             <span>${cm.name}</span>
-            <span class="brand-tag">カスタム</span>
+            <span class="brand-tag">Custom</span>
           </div>
           <div class="mono" style="font-size:11px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cm.path}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
           ${isCustomActive
-            ? `<button class="btn btn-selected btn-small" type="button" disabled>選択中</button>`
-            : `<button class="btn btn-outline btn-small use-custom-btn" type="button">これを使う</button>`}
-          <button class="btn btn-secondary btn-small del-custom-btn" type="button">削除</button>
+            ? `<button class="btn btn-selected btn-small" type="button" disabled>Active</button>`
+            : `<button class="btn btn-outline btn-small use-custom-btn" type="button">Use</button>`}
+          <button class="btn btn-secondary btn-small del-custom-btn" type="button">Delete</button>
         </div>`;
       const useBtn = cRow.querySelector(".use-custom-btn");
       if (useBtn) {
@@ -434,18 +434,18 @@ function updateDownloadProgress(p) {
 
   if (p.status === "completed") {
     fill.style.width = "100%";
-    text.textContent = "完了！自動設定しました";
+    text.textContent = "Completed! Applied automatically";
     btn.disabled = false;
     btn.className = "btn btn-outline btn-small dl-btn";
-    btn.textContent = "適用済";
+    btn.textContent = "Applied";
     setTimeout(() => wrap.classList.add("hidden"), 2500);
     return;
   }
   if (p.status === "cancelled" || p.status === "error") {
     wrap.classList.add("hidden");
     btn.disabled = false;
-    btn.textContent = "取得";
-    if (p.status === "error" && p.error) alert(`ダウンロード失敗: ${p.error}`);
+    btn.textContent = "Download";
+    if (p.status === "error" && p.error) alert(`Download failed: ${p.error}`);
     return;
   }
 
@@ -480,7 +480,7 @@ function renderGlossary() {
     row.innerHTML = `<span><strong>${g.source}</strong> → ${g.target}</span>`;
     const del = document.createElement("button");
     del.className = "btn btn-secondary btn-small";
-    del.textContent = "削除";
+    del.textContent = "Delete";
     del.onclick = () => { list.splice(idx, 1); renderGlossary(); };
     row.appendChild(del);
     box.appendChild(row);
@@ -513,7 +513,7 @@ function ensureChatBubble(channelId) {
   row = document.createElement("div");
   row.className = `chat-row ${isPartner ? "partner" : "self"}`;
   row.innerHTML = `
-    <div class="chat-avatar">${isPartner ? "相手" : "自分"}</div>
+    <div class="chat-avatar">${isPartner ? "P" : "You"}</div>
     <div class="chat-bubble">
       <div class="bubble-src"></div>
       <div class="bubble-tgt"></div>
@@ -577,8 +577,8 @@ function renderTranslation({ seqId, decision, source, text, timings, probeMs, ge
   });
   row.dataset.lastChunkOffset = String(baseIdx);
 
-  const tag = decision === "final" ? "[F] 確定" : "[C] 先行順送り";
-  const nowStr = new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const tag = decision === "final" ? "[F] Final" : "[C] Commit";
+  const nowStr = new Date().toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   row.querySelector(".bubble-meta").innerHTML =
     `<span>${tag} · ${(probeMs + genMs).toFixed(0)}ms</span><span>${nowStr}</span>`;
 
